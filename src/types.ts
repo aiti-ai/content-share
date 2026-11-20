@@ -117,6 +117,9 @@ export interface ShareProvider {
   category: ShareCategory;
   maxBytes: number;
   metaFields: MetaField[];
+  /** Favicon URL for the provider's website (external http(s) hosts only) — the
+   *  UI renders it with a letter-avatar fallback; local services have none. */
+  icon?: string;
   /** Long-lived background services (Joplin/Obsidian) can be probed. */
   probe?: (cfg: TargetConfig) => Promise<ProbeResult>;
   /** Container selection capability (notebooks / folders / directories), when supported. */

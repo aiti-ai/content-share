@@ -17,6 +17,19 @@ const HOST_LABELS: Record<string, string> = {
   password: "Password", user_hash: "User hash", username: "Username", api_key: "API key",
 };
 
+/** Favicon URL for external providers (https://host/favicon.ico); local/loopback
+ *  and non-http(s) services get none — the UI falls back to a letter avatar. */
+export function faviconFromRequestURL(requestURL: string): string | undefined {
+  try {
+    const u = new URL(requestURL);
+    const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+    if (u.protocol !== "https:" && u.protocol !== "http:") return undefined;
+    if (host === "localhost" || host === "::1" || /^127(\.\d+){3}$/.test(host)
+      || /^0\.0\.0\.0$/.test(host) || host.endsWith(".local") || host.endsWith(".invalid")) return undefined;
+    return `https://${host}/favicon.ico`;
+  } catch { return undefined; }
+}
+
 export function normalizeSxcu(opts: NormalizeOptions): ShareProvider {
   const { config, id } = opts;
   const fields = detectValueFields(config);
@@ -27,6 +40,7 @@ export function normalizeSxcu(opts: NormalizeOptions): ShareProvider {
     required: true,
     hint: config.Name ? `Required by ${config.Name}` : undefined,
   }));
+  const icon = faviconFromRequestURL(config.RequestURL);
   return {
     id,
     label: config.Name || id,
@@ -35,6 +49,7 @@ export function normalizeSxcu(opts: NormalizeOptions): ShareProvider {
     maxBytes: opts.maxBytes ?? 50 * 1024 * 1024,
     metaFields,
     probe: opts.probe,
+    ...(icon ? { icon } : {}),
     ...(config.Container ? { containers: makeContainerQuery(config.Container) } : {}),
     async upload(content, meta, target, hooks) {
       return executeSxcu(config, content, target, meta, hooks);
