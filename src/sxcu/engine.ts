@@ -7,6 +7,36 @@ import { applySyntax, type SyntaxContext } from "./syntax.ts";
 
 const MAX_RESPONSE = 4 * 1024 * 1024;
 
+/**
+ * Derive a display title from shared text: skip the page-info stamp block and
+ * blank lines, take the first remaining line, strip markdown heading markers
+ * and emphasis, clamp the length. Used as the {{title}} fallback when the share
+ * carries no explicit title (Joplin note title, SiYuan doc name, gist
+ * description, …). meta.title stays untouched, so the body frontmatter is NOT
+ * added for derived titles.
+ */
+export function deriveTitle(text: string, maxLen = 80): string {
+  const lines = String(text || "").split("\n");
+  let start = 0;
+  while (start < lines.length && !(lines[start] ?? "").trim()) start++;
+  // Skip a leading frontmatter block (--- … ---) — the body builder adds it when
+  // tags/title metadata precede the actual content.
+  if ((lines[start] ?? "").trim() === "---") {
+    let end = start + 1;
+    while (end < lines.length && (lines[end] ?? "").trim() !== "---") end++;
+    if (end < lines.length) start = end + 1;
+  }
+  for (let j = start; j < lines.length; j++) {
+    const line = (lines[j] ?? "").trim();
+    if (!line) continue;
+    if (/^>\s*\*\*[^*]+\*\*\s*:/.test(line)) continue; // page-info stamp block
+    const stripped = line.replace(/^#{1,6}\s+/, "").replace(/[*_`]+/g, "").trim();
+    if (!stripped) continue;
+    return stripped.length > maxLen ? stripped.slice(0, maxLen).trim() : stripped;
+  }
+  return "";
+}
+
 export function configKinds(config: SxcuConfig): ContentKind[] {
   const raw = (config.DestinationType || "TextUploader").split(",");
   const map: Record<string, ContentKind> = {
@@ -99,6 +129,7 @@ export async function executeSxcu(
       const value = k === "content" || k === "text" || k === "input" ? text
         : k === "filename" ? filename
         : k === "tags" ? (meta.tags || target.tags || "")
+        : k === "title" ? (values.title || deriveTitle(text))
         : (values[key] ?? "");
       held.push(value ?? "");
       return `\u0000${held.length - 1}\u0000`;
