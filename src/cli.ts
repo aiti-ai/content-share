@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /** CLI for @aiti-ai/content-share. Scope: providers, upload, catalog, mocks. */
 import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import { Registry } from "./registry.ts";
 import { share } from "./pipeline.ts";
 import { customProvider } from "./custom.ts";
@@ -72,7 +73,8 @@ if (cmd === "list") {
   const port = args.includes("--port") ? args[args.indexOf("--port") + 1] : "8931";
   if (which !== "paste-demo") { console.error(`unknown mock: ${which} (available: paste-demo)`); process.exit(1); }
   const { spawn } = await import("node:child_process");
-  const script = new URL("../mocks/src/paste-demo.ts", import.meta.url).pathname;
+  // fileURLToPath (not URL.pathname): pathname keeps a leading "/" on Windows.
+  const script = fileURLToPath(new URL("../mocks/src/paste-demo.ts", import.meta.url));
   const child = spawn(process.execPath, [script, String(port)], { stdio: "inherit" });
   child.on("exit", (code) => process.exit(code ?? 0));
 } else {

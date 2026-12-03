@@ -1,5 +1,7 @@
 /** Provider registry: bundled catalog + code providers + remote overlay. */
 import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { CatalogEntry, ShareProvider, SxcuConfig } from "./types.ts";
 import { normalizeSxcu } from "./sxcu/normalize.ts";
 import { applyOverlay, loadOverlay, type RemoteOptions } from "./remote.ts";
@@ -22,15 +24,17 @@ export class Registry {
 
   /** Load the bundled catalog, apply remote overlay, register all providers. */
   async init(forceRefresh = false): Promise<void> {
-    const dir = this.options.catalogDir ?? new URL("../catalog/", import.meta.url).pathname;
-    const raw = await readFile(`${dir}/index.json`, "utf8");
+    // fileURLToPath (not URL.pathname): pathname keeps a leading "/" on Windows
+    // ("/C:/..."), which fs/resolve turn into "C:\\C:\\..." -> ENOENT.
+    const dir = this.options.catalogDir ?? fileURLToPath(new URL("../catalog/", import.meta.url));
+    const raw = await readFile(join(dir, "index.json"), "utf8");
     const catalog = JSON.parse(raw) as { entries: CatalogEntry[] };
     this.entries = catalog.entries;
 
     if (this.options.url) {
       const remote = await loadOverlay({
         url: this.options.url,
-        cacheDir: this.options.cacheDir ?? `${dir}/.cache`,
+        cacheDir: this.options.cacheDir ?? join(dir, ".cache"),
         ttlMs: this.options.ttlMs,
         fetchImpl: this.options.fetchImpl,
       }, forceRefresh);
@@ -45,7 +49,7 @@ export class Registry {
       if (entry.code || entry.status === "dead" || this.providers.has(entry.id)) continue;
       try {
         const config = entry.sxcu ?? (entry.file
-          ? JSON.parse(await readFile(`${dir}/${entry.file}`, "utf8")) as SxcuConfig
+          ? JSON.parse(await readFile(join(dir, entry.file), "utf8")) as SxcuConfig
           : undefined);
         if (!config) continue;
         this.register(normalizeSxcu({
